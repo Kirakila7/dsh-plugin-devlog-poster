@@ -75,6 +75,7 @@ Run `generate --open` with your distilled bullets:
 
 Useful optional flags:
 - `--edition <id>`: `community` (default, 二次元工作日报图文 / 社区二创版) or `office` (极简商务办公专业版，零二次元零玩梗; aliases: `work`, `pro`, `acg`, `办公`, `社区`)
+- `--from-feedback <path>`: inject approved community bug/feature seeds from a `feedback` triage bundle into `nextSteps`
 - `--repo <path>`: target repository path (defaults to current working directory)
 - `--scan-dir <path>`: scan a parent directory for active git repos in `--since` (repeatable or comma-separated)
 - `--repos <paths>`: explicitly aggregate multiple git repo paths (repeatable or comma-separated)
@@ -113,6 +114,14 @@ All publishing, draft-filling, and webhook-sending commands **default to safe dr
 
    # Execute ONLY after user confirms
    "${DEVLOG_CMD[@]}" publish-github --mode devlog_file --execute
+   ```
+
+   **Community Feedback Collection & Triage (`feedback`)**:
+   ```bash
+   # Collect GitHub / Reddit / Dev.to / Bluesky comments or local JSON/CSV/TXT exports,
+   # moderate (prompt-injection isolation, secret/PII redaction, spam filter, dedup), classify into 6 buckets,
+   # and preview Feishu/Slack dispatch + GitHub Issue drafts (safe dry-run by default)
+   "${DEVLOG_CMD[@]}" feedback --gh-repo <owner/repo> --import ./comments.txt --channel feishu --create-issues
    ```
 
 2. **Publish to Overseas Global Platforms (`X` / `Reddit` / `LinkedIn` / `Bluesky` / `Dev.to`)**:

@@ -26,6 +26,14 @@ import {
   SUPPORTED_REPORT_CHANNELS,
 } from './work-report.js';
 import {
+  collectFeedbackFromSources,
+  createGitHubIssuesFromDrafts,
+  loadNextDevlogSeeds,
+  registerPublishedPost,
+  reviewAndClassifyFeedback,
+  writeFeedbackBundle,
+} from './feedback-loop.js';
+import {
   generateVisualImage,
   PLATFORM_IMAGE_PRESETS,
   SUPPORTED_IMAGE_PROVIDERS,
@@ -88,6 +96,8 @@ const VALUE_FLAGS = new Map([
   ['--max-depth', 'maxDepth'],
   ['--handle', 'handle'],
   ['--app-password', 'appPassword'],
+  ['--from-feedback', 'fromFeedback'],
+  ['--register-url', 'registerUrl'],
 ]);
 
 const ARRAY_FLAGS = new Map([
@@ -96,12 +106,15 @@ const ARRAY_FLAGS = new Map([
   ['--next', 'nextSteps'],
   ['--scan-dir', 'scanDirs'],
   ['--repos', 'repos'],
+  ['--url', 'urls'],
+  ['--import', 'importFiles'],
 ]);
 
 const BOOLEAN_FLAGS = new Map([
   ['--ai', 'ai'],
   ['--all-watched', 'allWatched'],
   ['--published', 'published'],
+  ['--create-issues', 'createIssues'],
   ['--execute', 'execute'],
   ['--open', 'open'],
   ['--local', 'local'],
@@ -153,6 +166,8 @@ export function parseArgs(argv) {
     nextSteps: [],
     scanDirs: [],
     repos: [],
+    urls: [],
+    importFiles: [],
     positionals: [],
     unknownFlags: [],
   };
@@ -325,6 +340,7 @@ Usage:
   devlog-poster publish-global --platform devto|bluesky|x|reddit|linkedin [--bundle <dir>] [--published] [--execute]
   devlog-poster save-draft [--platform xiaohongshu|bilibili|douyin] [--bundle <dir>] [--profile-dir <dir>] [--execute]
   devlog-poster send-report [--channel feishu|dingtalk|wecom|slack|discord|qq_onebot] [--period daily|weekly] [--scan-dir <path>] [--repos <paths>] [--all-watched] [--max-depth <n>] [--ai] [--endpoint <url>] [--token <tok>] [--group-id <id>] [--user-id <id>] [--execute]
+  devlog-poster feedback [--gh-repo <owner/repo>] [--url <reddit|devto|bluesky>] [--import <file>] [--register-url <url>] [--since <window>] [--channel <feishu|...>] [--create-issues] [--out <dir>] [--json] [--execute]
   devlog-poster generate-image [--platform xiaohongshu|bilibili|douyin|github|x|reddit|linkedin|devto] [--provider openai|gemini|volcengine|custom_openai|svg_fallback] [--style <id>] [--model <name>] [--endpoint <url>] [--api-key <key>] [--output <file>] [--execute]
   devlog-poster config show [--repo <path>] [--json]
   devlog-poster config set <key> <value> [--local] [--repo <path>]
@@ -1093,7 +1109,122 @@ export async function main(argv = process.argv.slice(2)) {
     return;
   }
 
+  if (command === 'feedback' || command === 'collect-feedback' || command === 'triage-feedback') {
+    const since = opts.since || '7 days ago';
+    if (opts.registerUrl) {
+      const reg = registerPublishedPost(
+        {
+          url: opts.registerUrl,
+          platform: opts.platform || undefined,
+          title: opts.title || '',
+          repo: opts.ghRepo || '',
+        },
+        { repoPath }
+      );
+      if (opts.json && !opts.importFiles.length && !opts.urls.length && !opts.ghRepo) {
+        console.log(JSON.stringify({ ok: true, registered: reg }, null, 2));
+        return;
+      }
+      if (!opts.json) {
+        console.error(`📌 Registered post URL in ${reg.path} (total: ${reg.count})`);
+      }
+    }
+
+    const gitCtx = collectGitContext({ repoPath, projectName: opts.projectName, since });
+    const inferredRepo =
+      opts.ghRepo || (gitCtx.projectName && gitCtx.projectName.includes('/') ? gitCtx.projectName : '');
+
+    const collected = await collectFeedbackFromSources({
+      githubRepo: opts.importFiles.length > 0 && !opts.ghRepo && opts.urls.length === 0 ? '' : inferredRepo,
+      urls: opts.urls,
+      importFiles: opts.importFiles,
+      repoPath,
+      useRegistry: opts.importFiles.length === 0 || Boolean(opts.ghRepo || opts.urls.length > 0),
+      since,
+    });
+
+    const triage = reviewAndClassifyFeedback(collected.items);
+    const outDir = opts.outputDir || join(savedCfg.outputDir || 'out', 'feedback');
+    const written = writeFeedbackBundle(triage, {
+      projectName: opts.projectName || gitCtx.projectName || 'Project',
+      since,
+      githubRepo: inferredRepo,
+      outputDir: outDir,
+    });
+
+    let dispatchResult = null;
+    if (opts.channel) {
+      if (!SUPPORTED_REPORT_CHANNELS.includes(opts.channel)) {
+        throw new CliError(
+          `Unsupported report channel "${opts.channel}". Valid: ${SUPPORTED_REPORT_CHANNELS.join(', ')}`,
+          'node src/cli.js feedback --channel feishu'
+        );
+      }
+      dispatchResult = await sendWorkReport({
+        channel: opts.channel,
+        endpoint: opts.endpoint || savedCfg.reportEndpoint || undefined,
+        token: opts.token || savedCfg.reportToken || undefined,
+        groupId: opts.groupId || savedCfg.qqGroupId || undefined,
+        userId: opts.userId || savedCfg.qqUserId || undefined,
+        report: written.report,
+        dryRun: opts.dryRun !== false,
+      });
+    }
+
+    let issueResult = null;
+    if (opts.createIssues) {
+      issueResult = createGitHubIssuesFromDrafts({
+        drafts: written.issueDrafts,
+        repo: inferredRepo,
+        dryRun: opts.dryRun !== false,
+        ghBin: savedCfg.ghBin || 'gh',
+      });
+    }
+
+    const payload = {
+      ok: true,
+      since,
+      checkedSources: collected.checkedSources,
+      sourceErrors: collected.sourceErrors,
+      totals: triage.totals,
+      bySource: triage.bySource,
+      sentimentCounts: triage.sentimentCounts,
+      nextDevlogSeeds: triage.nextDevlogSeeds,
+      bundleDir: written.bundleDir,
+      files: written.files,
+      ...(dispatchResult ? { reportDispatch: dispatchResult } : {}),
+      ...(issueResult ? { githubIssues: issueResult } : {}),
+    };
+
+    if (opts.json) {
+      console.log(JSON.stringify(payload, null, 2));
+      return;
+    }
+
+    console.log(`✅ Community feedback triage report generated: ${written.bundleDir}`);
+    console.log(
+      `   Totals     : raw=${triage.totals.raw} · unique=${triage.totals.unique} · actionable=${triage.totals.actionable} · blocked=${triage.totals.rejected + triage.totals.flagged} (flagged=${triage.totals.flagged})`
+    );
+    console.log(`   - Report MD : ${written.files.reportMd}`);
+    console.log(`   - SVG Card  : ${written.files.cardSvg}`);
+    console.log(`   - Issues    : ${written.files.issueDrafts} (${written.issueDrafts.length} draft(s))`);
+    console.log(`   - Next Seeds: ${written.files.nextDevlogSeeds}`);
+    if (dispatchResult) {
+      console.log(`   - Channel   : ${opts.channel} (dryRun=${dispatchResult.dryRun})`);
+    }
+    if (issueResult) {
+      console.log(`   - GH Issues : ${issueResult.count || 0} (dryRun=${issueResult.dryRun})`);
+    }
+    return;
+  }
+
   if (command === 'generate' || command === 'publish-github') {
+    if (opts.fromFeedback) {
+      const seeds = loadNextDevlogSeeds(opts.fromFeedback);
+      if (seeds.length > 0) {
+        opts.nextSteps = [...(opts.nextSteps || []), ...seeds];
+      }
+    }
     const edition = resolveCliEdition(opts.edition, savedCfg.defaultEdition);
     const style =
       edition === 'office'

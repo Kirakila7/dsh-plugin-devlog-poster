@@ -1,6 +1,6 @@
 # dsh-plugin-devlog-poster
 
-[![Version](https://img.shields.io/badge/release-v0.9.0-2563EB?style=flat-square)](https://github.com/Kirakila7/dsh-plugin-devlog-poster/releases)
+[![Version](https://img.shields.io/badge/release-v1.0.0-2563EB?style=flat-square)](https://github.com/Kirakila7/dsh-plugin-devlog-poster/releases)
 [![Zero Dependencies](https://img.shields.io/badge/runtime_dependencies-0-10B981?style=flat-square)](./package.json)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)](./LICENSE)
@@ -17,6 +17,16 @@
 - **小红书 / 抖音 / B 站**：强钩子图文 + 3:4 竖版 4 图轮播（支持本地 Playwright 自动渲染 1080×1440 PNG 并持久化登录自动填草稿箱，绝不自动点最终发布）+ B 站 16:9 横卡与口播脚本
 - **海外开发者平台（Build in Public）**：原生英文适配 **X (Twitter)**（≤280 字符单推 + 3–4 条串推 Thread + 预填直发链接）、**Reddit**（真实不营销 Showoff 长帖 + 推荐版块 + 预填发帖链接）、**LinkedIn**（克制工程复盘帖）、**Bluesky**（≤300 字符 + ATProto 直发 / Intent 链接）与 **Dev.to**（含 YAML Frontmatter 的完整 Markdown + 官方 API 草稿直发）
 - **团队日报 / 周报**：纯文本 + Markdown 双模板，支持飞书 / 钉钉 / 企业微信 / Slack / Discord / QQ (OneBot v11)
+- **🔄 开源社区意见收集闭环（`v1.0.0` 新增 `feedback`）**：自动采集 **GitHub / Reddit / Dev.to / Bluesky** 公开评论 + 本地 `JSON/CSV/TXT` 导入 → 安全审查（拦截 Prompt Injection、过滤灌水广告、脱敏密钥与隐私、跨平台去重提权）→ 6 类结构化分拣（Bug / 需求 / 体验文档 / 咨询 / 口碑 / 拦截）→ 生成 `1080×1440` 反馈统计卡、飞书/Slack 回报、GitHub Issue 草稿，并通过 `--from-feedback` 自动回填下期开发日志！
+
+```bash
+# 收集并审查分类多平台社区反馈（默认安全 dry-run，不自动创建 Issue / 不自动推送）
+node src/cli.js feedback --gh-repo Kirakila7/dsh-plugin-devlog-poster --url "https://www.reddit.com/..." --channel feishu --create-issues
+
+# 导入小红书 / 抖音 / 群聊导出的评论文件，并把高优社区点菜自动喂进下期开发日志
+node src/cli.js feedback --import ./comments.txt --out out/feedback
+node src/cli.js generate --edition community --style gemini --from-feedback out/feedback/<最新目录> --open
+```
 
 | 维度 | 💼 办公专业版 (`--edition office`) | ✨ 社区二创版 (`--edition community`) |
 | --- | --- | --- |

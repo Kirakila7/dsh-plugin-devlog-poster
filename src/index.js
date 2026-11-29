@@ -12,6 +12,14 @@ import {
 import { savePlatformDraft } from './draft-automation.js';
 import { formatWorkReport, sendWorkReport } from './work-report.js';
 import {
+  collectFeedbackFromSources,
+  reviewAndClassifyFeedback,
+  formatFeedbackReport,
+  buildGitHubIssueDrafts,
+  writeFeedbackBundle,
+  registerPublishedPost,
+} from './feedback-loop.js';
+import {
   buildAllPlatformImagePrompts,
   buildImagePrompt,
   generateVisualImage,
@@ -862,4 +870,10 @@ export {
   summarizeWithAI,
   loadConfig,
   saveConfig,
+  collectFeedbackFromSources,
+  reviewAndClassifyFeedback,
+  formatFeedbackReport,
+  buildGitHubIssueDrafts,
+  writeFeedbackBundle,
+  registerPublishedPost,
 };
