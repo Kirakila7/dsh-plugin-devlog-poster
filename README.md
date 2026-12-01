@@ -6,7 +6,9 @@
 [![License](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)](./LICENSE)
 [![Ecosystems](https://img.shields.io/badge/ecosystems-DSH%20%7C%20Antigravity%20%7C%20Codex%20%7C%20Gemini%20CLI%20%7C%20Skills-7C3AED?style=flat-square)](#4-大生态一键安装dsh--agent-skills--antigravity--openai-codex)
 
-> **English Quick Summary**: Zero-dependency Node.js (>=20) **Build-in-Public devlog, 4-slide visual card & multi-repo work-report engine** with **Dual Editions** — switch in one click between **💼 Office Executive Edition** (clean minimalist KPI work briefs for Slack/Feishu/DingTalk/LinkedIn, zero anime) and **✨ Community ACG Edition** (4 AI-girl comic 4-slide carousels for Xiaohongshu/Douyin/Bilibili/X/Reddit/Bluesky/Dev.to). Works at **zero extra LLM API cost** inside AI coding agents (`npx skills add Kirakila7/dsh-plugin-devlog-poster` or `npx -y github:Kirakila7/dsh-plugin-devlog-poster generate --edition office --open`). Already listed in **DSH Official Marketplace** & **Antigravity Awesome Skills**.
+> **English Quick Summary**: Zero-dependency Node.js (>=20) **Build-in-Public devlog, 4-slide visual card & multi-repo work-report engine** featuring 4 AI-girl comic personas (DeepSeek / Gemini / ChatGPT / Claude, art credit: **Zipzipipe**) plus an interactive 5-tab workbench and community feedback loop.
+>
+> 💼 **Looking for the lightweight (<100 KB), zero-anime, zero-mascot enterprise office & open-source feedback-loop edition?** Check out our standalone sister repo: **[Kirakila7/git-brief](https://github.com/Kirakila7/git-brief)**!
 
 **DeepSeek Harness (DSH) / Antigravity / Codex / Gemini CLI** 通用的 **Build in Public** 开发日志、4 图轮播卡片与团队日报/周报多平台发布插件（零外部运行时依赖，Node >= 20）。
 
